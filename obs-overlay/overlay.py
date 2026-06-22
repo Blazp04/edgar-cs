@@ -44,6 +44,17 @@ class OverlayWindow(QtWidgets.QWidget):
             f"background-color: {config.OVERLAY_BG};"
             "border-radius: 10px;"
         )
+        # Prvi red: indikator batcha — jedna crtica po uslikanoj slici
+        self._count = QtWidgets.QLabel("", self._box)
+        self._count.setStyleSheet(
+            f"color: {config.OVERLAY_FG};"
+            f"font-size: {config.OVERLAY_FONT_SIZE + 4}px;"
+            "font-weight: bold;"
+            "letter-spacing: 4px;"
+            "font-family: 'Segoe UI', sans-serif;"
+        )
+        self._count.hide()
+
         self._label = QtWidgets.QLabel("", self._box)
         self._label.setWordWrap(True)
         self._label.setStyleSheet(
@@ -54,6 +65,7 @@ class OverlayWindow(QtWidgets.QWidget):
 
         box_layout = QtWidgets.QVBoxLayout(self._box)
         box_layout.setContentsMargins(14, 12, 14, 12)
+        box_layout.addWidget(self._count)
         box_layout.addWidget(self._label)
 
         root = QtWidgets.QVBoxLayout(self)
@@ -89,6 +101,16 @@ class OverlayWindow(QtWidgets.QWidget):
     # --- Javni API (poziva se iz glavne/Qt dretve) ---
     def set_text(self, text):
         self._label.setText(text)
+        self._position_top_right()
+
+    def set_batch_count(self, n):
+        """Prikazi 'n' crtica u prvom redu (jedna po slici). n=0 -> sakrij red."""
+        if n > 0:
+            self._count.setText(" ".join(["—"] * n))
+            self._count.show()
+        else:
+            self._count.clear()
+            self._count.hide()
         self._position_top_right()
 
     def show_no_activate(self):

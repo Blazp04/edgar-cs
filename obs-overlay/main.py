@@ -1,10 +1,11 @@
 """Ulazna tocka aplikacije.
 
 Tok:
-  Ctrl+Q  -> uslikaj zadnji frame iz OBS Virtual Camere i posalji ga na Gemini.
-             (NE prikazuje prozor.)
-  Ctrl+Y  -> prikazi / sakrij overlay prozor s odgovorom (toggle).
-  Ctrl+1  -> prikazi / sakrij live preview kamere (toggle).
+  Ctrl+Shift+Q -> uslikaj frame i dodaj ga u batch (NE salje). Mozes vise puta.
+  Ctrl+Q       -> uslikaj zadnji frame, dodaj u batch i posalji SVE skupa na Gemini.
+                  (NE prikazuje prozor.)
+  Ctrl+Y       -> prikazi / sakrij overlay prozor s odgovorom (toggle).
+  Ctrl+1       -> prikazi / sakrij live preview kamere (toggle).
 
 Svi prozori su always-on-top, ne uzimaju fokus i ne vide se u Alt+Tab.
 """
@@ -28,6 +29,7 @@ from preview import PreviewWindow
 class Bridge(QtCore.QObject):
     """Prebacuje evente iz pozadinskih dretvi u Qt glavnu dretvu (thread-safe)."""
     snapshot = QtCore.pyqtSignal()
+    add = QtCore.pyqtSignal()
     toggle = QtCore.pyqtSignal()
     preview = QtCore.pyqtSignal()
     result = QtCore.pyqtSignal(str)
@@ -42,43 +44,61 @@ class App:
         self.camera = CameraReader(index=config.CAMERA_INDEX, fps=config.CAMERA_FPS)
         self.overlay = OverlayWindow()
         self.preview = PreviewWindow(self.camera)
-        self.buffer = None  # zadnji uslikani frame (BGR numpy array)
+        self.frames = []  # batch uslikanih frameova (BGR numpy arrayevi)
 
         self.bridge = Bridge()
         self.bridge.snapshot.connect(self._on_snapshot)
+        self.bridge.add.connect(self._on_add)
         self.bridge.toggle.connect(self._on_toggle)
         self.bridge.preview.connect(self._on_preview)
         self.bridge.result.connect(self.overlay.set_text)
 
         self.hotkeys = HotkeyListener([
             (config.SNAPSHOT_HOTKEY, self.bridge.snapshot.emit),
+            (config.ADD_TO_BATCH_HOTKEY, self.bridge.add.emit),
             (config.TOGGLE_HOTKEY, self.bridge.toggle.emit),
             (config.PREVIEW_HOTKEY, self.bridge.preview.emit),
         ])
 
     # --- Slotovi (rade u Qt glavnoj dretvi) ---
-    def _on_snapshot(self):
-        """Ctrl+Q: uslikaj frame u buffer, pa s delayem pripremi tekst."""
-        self.buffer = self.camera.get_latest()
-        if self.buffer is not None:
-            print(f"[snapshot] frame uslikan u buffer, shape={self.buffer.shape}")
+    def _capture(self):
+        """Uslikaj zadnji frame i dodaj ga u batch. Vraca frame ili None."""
+        frame = self.camera.get_latest()
+        if frame is not None:
+            self.frames.append(frame)
+            print(f"[capture] frame dodan u batch ({len(self.frames)}), shape={frame.shape}")
         else:
-            print(f"[snapshot] nema framea: {self.camera.error}")
+            print(f"[capture] nema framea: {self.camera.error}")
+        return frame
+
+    def _on_add(self):
+        """Ctrl+Shift+Q: dodaj frame u batch BEZ slanja."""
+        self._capture()
+        # Crtice prikazujemo samo ako je overlay vidljiv; skriven -> ne diramo.
+        if self.overlay.isVisible():
+            self.overlay.set_batch_count(len(self.frames))
+
+    def _on_snapshot(self):
+        """Ctrl+Q: dodaj zadnji frame u batch, pa s delayem posalji sve."""
+        self._capture()
         QtCore.QTimer.singleShot(config.PROCESS_DELAY_MS, self._process)
 
     def _process(self):
-        """Posalji uslikani frame na Gemini (u pozadinskoj dretvi)."""
-        if self.buffer is None:
+        """Posalji cijeli batch frameova na Gemini (u pozadinskoj dretvi)."""
+        if not self.frames:
             self.overlay.set_text(f"Greska: nema slike.\n{self.camera.error}")
             return
-        frame = self.buffer
+        frames = self.frames
+        self.frames = []
+        if self.overlay.isVisible():
+            self.overlay.set_batch_count(0)
         self.overlay.set_text(config.LOADING_TEXT)
-        threading.Thread(target=self._call_gemini, args=(frame,), daemon=True).start()
+        threading.Thread(target=self._call_gemini, args=(frames,), daemon=True).start()
 
-    def _call_gemini(self, frame):
+    def _call_gemini(self, frames):
         """Radi u pozadinskoj dretvi; rezultat salje natrag preko signala."""
         try:
-            text = gemini_client.transcribe(frame) or "(prazan odgovor)"
+            text = gemini_client.transcribe_many(frames) or "(prazan odgovor)"
         except Exception as exc:  # mreza, kljuc, kvota...
             text = f"Greska (Gemini): {exc}"
         self.bridge.result.emit(text)
@@ -86,6 +106,9 @@ class App:
     def _on_toggle(self):
         """Ctrl+Y: prikazi/sakrij overlay."""
         self.overlay.toggle()
+        # Kad ga prikazemo, osvjezi crtice za nakupljeni batch (skupljen dok je bio skriven).
+        if self.overlay.isVisible():
+            self.overlay.set_batch_count(len(self.frames))
 
     def _on_preview(self):
         """Ctrl+1: prikazi/sakrij live preview kamere."""
@@ -100,7 +123,8 @@ class App:
 
         print("=" * 56)
         print("  OBS Overlay Tool pokrenut.")
-        print(f"  {config.SNAPSHOT_HOTKEY.upper()}  -> uslikaj frame -> Gemini")
+        print(f"  {config.ADD_TO_BATCH_HOTKEY.upper()}  -> dodaj sliku u batch (ne salje)")
+        print(f"  {config.SNAPSHOT_HOTKEY.upper()}  -> dodaj zadnju sliku i posalji sve -> Gemini")
         print(f"  {config.TOGGLE_HOTKEY.upper()}  -> prikazi/sakrij overlay s odgovorom")
         print(f"  {config.PREVIEW_HOTKEY.upper()}  -> prikazi/sakrij live preview kamere")
         print("  Zatvori: Ctrl+C u ovoj konzoli.")

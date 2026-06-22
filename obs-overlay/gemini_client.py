@@ -28,19 +28,31 @@ def _get_client():
     return _client
 
 
-def transcribe(frame_bgr, prompt=None):
-    """frame_bgr: BGR numpy array (iz OpenCV). Vraca tekst odgovora."""
+def transcribe_many(frames_bgr, prompt=None):
+    """frames_bgr: lista BGR numpy arrayeva (iz OpenCV).
+
+    Sve slike se salju u istom upitu kao dijelovi istog zaslona.
+    Vraca tekst odgovora.
+    """
     prompt = prompt or config.BASE_PROMPT
 
-    ok, buf = cv2.imencode(".jpg", frame_bgr)
-    if not ok:
-        raise RuntimeError("Ne mogu enkodirati sliku u JPEG.")
-
-    image_part = types.Part.from_bytes(data=buf.tobytes(), mime_type="image/jpeg")
+    contents = [prompt]
+    for frame_bgr in frames_bgr:
+        ok, buf = cv2.imencode(".jpg", frame_bgr)
+        if not ok:
+            raise RuntimeError("Ne mogu enkodirati sliku u JPEG.")
+        contents.append(
+            types.Part.from_bytes(data=buf.tobytes(), mime_type="image/jpeg")
+        )
 
     client = _get_client()
     response = client.models.generate_content(
         model=config.GEMINI_MODEL,
-        contents=[prompt, image_part],
+        contents=contents,
     )
     return (response.text or "").strip()
+
+
+def transcribe(frame_bgr, prompt=None):
+    """frame_bgr: BGR numpy array (iz OpenCV). Vraca tekst odgovora."""
+    return transcribe_many([frame_bgr], prompt=prompt)
