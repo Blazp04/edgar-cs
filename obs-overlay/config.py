@@ -1,10 +1,9 @@
 """Konfiguracija aplikacije. Mijenjaj vrijednosti ovdje."""
 
-# --- Kamera (OBS Virtual Camera) ---
-# Index video uredjaja. OBS Virtual Camera je obicno 0 ili 1.
-# Pokreni  `python list_cameras.py`  da vidis koji index radi.
-CAMERA_INDEX = 1
-CAMERA_FPS = 30  # koliko cesto citamo frame iz kamere
+# --- Hvatanje zaslona (standalone, ne treba OBS) ---
+# Koji monitor hvatamo: 0 = svi monitori spojeni, 1 = primarni, 2 = drugi, ...
+SCREEN_MONITOR = 2
+SCREEN_FPS = 15  # koliko cesto osvjezavamo sliku zaslona u pozadini
 
 # --- Precaci (globalni, suppress = aktivna app ih NE vidi) ---
 SNAPSHOT_HOTKEY = "ctrl+q"          # dodaj zadnju sliku i posalji cijeli batch na Gemini

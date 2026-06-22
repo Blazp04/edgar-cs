@@ -1,4 +1,4 @@
-"""Live preview prozor: prikazuje stream s OBS kamere uzivo.
+"""Live preview prozor: prikazuje sliku zaslona uzivo.
 
 Isti fokus-safe princip kao overlay: always-on-top, NE uzima fokus,
 ne pojavljuje se u Alt+Tab/taskbaru. Frameovi se osvjezavaju QTimerom
@@ -39,7 +39,7 @@ class PreviewWindow(QtWidgets.QWidget):
         )
         self.setAttribute(QtCore.Qt.WA_ShowWithoutActivating, True)
 
-        self._label = QtWidgets.QLabel("Cekam kameru...", self)
+        self._label = QtWidgets.QLabel("Cekam zaslon...", self)
         self._label.setAlignment(QtCore.Qt.AlignCenter)
         self._label.setStyleSheet(
             "background-color: #000; color: #aaa;"

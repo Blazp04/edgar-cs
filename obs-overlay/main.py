@@ -1,11 +1,13 @@
 """Ulazna tocka aplikacije.
 
+Standalone — hvata direktno zaslon (ne treba OBS ni virtualnu kameru).
+
 Tok:
-  Ctrl+Shift+Q -> uslikaj frame i dodaj ga u batch (NE salje). Mozes vise puta.
-  Ctrl+Q       -> uslikaj zadnji frame, dodaj u batch i posalji SVE skupa na Gemini.
+  Ctrl+Shift+Q -> uslikaj zaslon i dodaj ga u batch (NE salje). Mozes vise puta.
+  Ctrl+Q       -> uslikaj zaslon, dodaj u batch i posalji SVE skupa na Gemini.
                   (NE prikazuje prozor.)
   Ctrl+Y       -> prikazi / sakrij overlay prozor s odgovorom (toggle).
-  Ctrl+1       -> prikazi / sakrij live preview kamere (toggle).
+  Ctrl+1       -> prikazi / sakrij live preview zaslona (toggle).
 
 Svi prozori su always-on-top, ne uzimaju fokus i ne vide se u Alt+Tab.
 """
@@ -20,7 +22,7 @@ load_dotenv()  # ucitaj GEMINI_API_KEY iz .env prije ostalog
 
 import config
 import gemini_client
-from camera import CameraReader
+from screen import ScreenCapture
 from hotkeys import HotkeyListener
 from overlay import OverlayWindow
 from preview import PreviewWindow
@@ -41,7 +43,7 @@ class App:
         # Drzi app zivom i kad nema vidljivih prozora
         self.qt.setQuitOnLastWindowClosed(False)
 
-        self.camera = CameraReader(index=config.CAMERA_INDEX, fps=config.CAMERA_FPS)
+        self.camera = ScreenCapture(monitor=config.SCREEN_MONITOR, fps=config.SCREEN_FPS)
         self.overlay = OverlayWindow()
         self.preview = PreviewWindow(self.camera)
         self.frames = []  # batch uslikanih frameova (BGR numpy arrayevi)
