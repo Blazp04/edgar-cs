@@ -6,10 +6,10 @@ ikakvog kradjenja fokusa** iz tvoje aktivne aplikacije.
 
 ## Precaci
 
-| Precac   | Akcija                                                            |
-|----------|-----------------------------------------------------------------|
-| `Ctrl+Q` | Uslikaj zadnji frame iz OBS kamere u buffer + pripremi tekst.    |
-| `Ctrl+Y` | Prikazi / sakrij overlay prozor (toggle).                       |
+| Precac   | Akcija                                                                  |
+|----------|------------------------------------------------------------------------|
+| `Ctrl+Q` | Uslikaj zadnji frame iz OBS kamere i posalji ga na Gemini (transkripcija). |
+| `Ctrl+Y` | Prikazi / sakrij overlay prozor (toggle).                             |
 
 Oba precaca su **globalna** i **progutana (suppress)** — aktivna aplikacija ih
 ne vidi (npr. Ctrl+Q nece nista zatvoriti).
@@ -26,6 +26,18 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
+## Gemini API kljuc
+
+1. Dobij kljuc na https://aistudio.google.com/apikey
+2. Kopiraj `.env.example` u `.env` i upisi kljuc:
+   ```
+   GEMINI_API_KEY=tvoj_kljuc
+   ```
+   (`.env` je u `.gitignore` — nece zavrsiti u gitu.)
+
+Model i base prompt mijenjas u `config.py` (`GEMINI_MODEL`, `BASE_PROMPT`).
+Trenutni base prompt: *prepisi sav tekst koji vidis na slici*.
+
 ## Pokretanje
 
 1. U OBS-u klikni **Start Virtual Camera**.
@@ -38,8 +50,8 @@ pip install -r requirements.txt
    ```powershell
    python main.py
    ```
-4. Pritisni **Ctrl+Q** (slika frame), pa **Ctrl+Y** (prikazi prozor -> pise `radi`).
-   Ctrl+Y opet -> sakrij.
+4. Pritisni **Ctrl+Q** -> slika frame i salje na Gemini.
+   Pritisni **Ctrl+Y** -> prikazi prozor s transkribiranim tekstom (pa opet za sakriti).
 
 Zatvori app s **Ctrl+C** u konzoli.
 
@@ -63,8 +75,9 @@ Zatvori app s **Ctrl+C** u konzoli.
 | `config.py`       | Sve podesive postavke.                             |
 | `list_cameras.py` | Pomoc za pronalazak indexa kamere.                |
 
-## Sljedeci korak (v0.2)
+## Kako radi Gemini dio
 
-U `main.py` -> `_process()` umjesto fiksnog teksta `radi`:
-upload `self.buffer` na Gemini model i postavi vraceni odgovor preko
-`self.overlay.set_text(...)`.
+`Ctrl+Q` -> `main._process()` postavi "Saljem na Gemini..." i pokrene pozadinsku
+dretvu `gemini_client.transcribe(frame)`. Slika se enkodira u JPEG i salje s
+`BASE_PROMPT`-om. Odgovor se preko Qt signala vrati u overlay (thread-safe).
+Mrezni poziv NE blokira UI ni precace.
