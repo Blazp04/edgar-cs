@@ -1,14 +1,16 @@
-"""Slanje uslikanog framea + base prompta na Gemini i vracanje teksta odgovora.
+"""Slanje uslikanih frameova + base prompta na model preko OpenRouter.
 
-Koristi aktualni Google 'google-genai' SDK (from google import genai).
-API kljuc se cita iz env varijable GEMINI_API_KEY (vidi .env).
+OpenRouter ima OpenAI-kompatibilan API, pa koristimo 'openai' SDK i samo
+mijenjamo base_url. Isti kod radi za Gemini, GPT i Claude — koji model
+saljemo bira se preko config.MODELS (Ctrl+4 / Ctrl+5 / Ctrl+6).
+API kljuc se cita iz env varijable OPENROUTER_API_KEY (vidi .env).
 """
 
+import base64
 import os
 
 import cv2
-from google import genai
-from google.genai import types
+from openai import OpenAI
 
 import config
 
@@ -18,41 +20,49 @@ _client = None
 def _get_client():
     global _client
     if _client is None:
-        api_key = os.environ.get("GEMINI_API_KEY")
+        api_key = os.environ.get("OPENROUTER_API_KEY")
         if not api_key:
             raise RuntimeError(
-                "GEMINI_API_KEY nije postavljen. Kopiraj .env.example u .env "
+                "OPENROUTER_API_KEY nije postavljen. Kopiraj .env.example u .env "
                 "i upisi svoj kljuc."
             )
-        _client = genai.Client(api_key=api_key)
+        _client = OpenAI(
+            base_url="https://openrouter.ai/api/v1",
+            api_key=api_key,
+        )
     return _client
 
 
-def transcribe_many(frames_bgr, prompt=None):
+def transcribe_many(frames_bgr, model, prompt=None):
     """frames_bgr: lista BGR numpy arrayeva (iz OpenCV).
+    model: OpenRouter model id (npr. 'google/gemini-3.5-flash').
 
     Sve slike se salju u istom upitu kao dijelovi istog zaslona.
     Vraca tekst odgovora.
     """
     prompt = prompt or config.BASE_PROMPT
 
-    contents = [prompt]
+    content = [{"type": "text", "text": prompt}]
     for frame_bgr in frames_bgr:
         ok, buf = cv2.imencode(".jpg", frame_bgr)
         if not ok:
             raise RuntimeError("Ne mogu enkodirati sliku u JPEG.")
-        contents.append(
-            types.Part.from_bytes(data=buf.tobytes(), mime_type="image/jpeg")
+        b64 = base64.b64encode(buf.tobytes()).decode("ascii")
+        content.append(
+            {
+                "type": "image_url",
+                "image_url": {"url": f"data:image/jpeg;base64,{b64}"},
+            }
         )
 
     client = _get_client()
-    response = client.models.generate_content(
-        model=config.GEMINI_MODEL,
-        contents=contents,
+    response = client.chat.completions.create(
+        model=model,
+        messages=[{"role": "user", "content": content}],
     )
-    return (response.text or "").strip()
+    return (response.choices[0].message.content or "").strip()
 
 
-def transcribe(frame_bgr, prompt=None):
+def transcribe(frame_bgr, model, prompt=None):
     """frame_bgr: BGR numpy array (iz OpenCV). Vraca tekst odgovora."""
-    return transcribe_many([frame_bgr], prompt=prompt)
+    return transcribe_many([frame_bgr], model, prompt=prompt)

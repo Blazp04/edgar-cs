@@ -38,16 +38,20 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-## Gemini API kljuc
+## OpenRouter API kljuc
 
-1. Dobij kljuc na https://aistudio.google.com/apikey
+Svi modeli (Gemini / GPT / Claude) idu kroz **OpenRouter** (OpenAI-kompatibilan
+API), pa treba samo jedan kljuc.
+
+1. Dobij kljuc na https://openrouter.ai/keys
 2. Kopiraj `.env.example` u `.env` i upisi kljuc:
    ```
-   GEMINI_API_KEY=tvoj_kljuc
+   OPENROUTER_API_KEY=tvoj_kljuc
    ```
    (`.env` je u `.gitignore` — nece zavrsiti u gitu.)
 
-Model i base prompt mijenjas u `config.py` (`GEMINI_MODEL`, `BASE_PROMPT`).
+Modele i base prompt mijenjas u `config.py` (`MODELS`, `DEFAULT_MODEL_HOTKEY`,
+`BASE_PROMPT`). Aktivan model pise u prvom redu overlaya.
 
 ## Pokretanje
 
@@ -56,9 +60,11 @@ python main.py
 ```
 
 - `Ctrl+Shift+Q` (po potrebi vise puta) -> dodaj dijelove zaslona u batch.
-- `Ctrl+Q` -> posalji sve na Gemini.
+- `Ctrl+Q` -> posalji sve na aktivan model.
 - `Ctrl+Y` -> prikazi prozor s odgovorom (pa opet za sakriti).
 - `Ctrl+1` -> prikazi/sakrij live preview zaslona.
+- `Ctrl+4` / `Ctrl+5` / `Ctrl+6` -> prebaci model (Gemini / GPT / Claude).
+- `Esc` -> ponisti: izbrisi pripremljeni batch i prekini request u tijeku.
 
 Zatvori app s **Ctrl+C** u konzoli.
 
@@ -84,12 +90,14 @@ Ako imas vise monitora, izaberi koji se hvata u `config.py` -> `SCREEN_MONITOR`
 | `overlay.py`   | Click-through always-on-top prozor (Win32).           |
 | `preview.py`   | Live preview prozor zaslona.                           |
 | `hotkeys.py`   | Globalni suppress precaci.                             |
-| `gemini_client.py` | Slanje slika + prompta na Gemini.                 |
+| `gemini_client.py` | Slanje slika + prompta na model (preko OpenRouter). |
 | `config.py`    | Sve podesive postavke.                                 |
 
-## Kako radi Gemini dio
+## Kako radi slanje na model
 
-`Ctrl+Q` -> `main._process()` postavi "Saljem na Gemini..." i pokrene pozadinsku
-dretvu `gemini_client.transcribe_many(frames)`. Svaka slika se enkodira u JPEG i
-salje zajedno s `BASE_PROMPT`-om u istom upitu. Odgovor se preko Qt signala vrati
+`Ctrl+Q` -> `main._process()` postavi "Saljem... (ime modela)" i pokrene
+pozadinsku dretvu `gemini_client.transcribe_many(frames, model_id)`. Sve ide
+kroz OpenRouter (OpenAI-kompatibilan API), pa isti kod radi za Gemini, GPT i
+Claude — model biras s `Ctrl+4/5/6`. Svaka slika se enkodira u JPEG (base64
+data URL) i salje zajedno s `BASE_PROMPT`-om u istom upitu. Odgovor se preko Qt signala vrati
 u overlay (thread-safe). Mrezni poziv NE blokira UI ni precace.

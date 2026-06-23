@@ -2,7 +2,7 @@
 
 # --- Hvatanje zaslona (standalone, ne treba OBS) ---
 # Koji monitor hvatamo: 0 = svi monitori spojeni, 1 = primarni, 2 = drugi, ...
-SCREEN_MONITOR = 2
+SCREEN_MONITOR = 1
 SCREEN_FPS = 15  # koliko cesto osvjezavamo sliku zaslona u pozadini
 
 # --- Precaci (globalni, suppress = aktivna app ih NE vidi) ---
@@ -10,14 +10,25 @@ SNAPSHOT_HOTKEY = "ctrl+q"          # dodaj zadnju sliku i posalji cijeli batch 
 ADD_TO_BATCH_HOTKEY = "ctrl+shift+q"  # samo dodaj sliku u batch (NE salje)
 TOGGLE_HOTKEY = "ctrl+y"           # prikazi/sakrij overlay prozor s odgovorom
 PREVIEW_HOTKEY = "ctrl+1"          # prikazi/sakrij live preview kamere
+CANCEL_HOTKEY = "esc"              # ponisti: izbrisi batch i prekini request u tijeku
 
 # --- Obrada nakon snapshota ---
-PROCESS_DELAY_MS = 150       # kratki delay prije nego se posalje na Gemini
-LOADING_TEXT = "Saljem na Gemini..."   # tekst dok cekamo odgovor
+PROCESS_DELAY_MS = 150       # kratki delay prije nego se posalje na model
+LOADING_TEXT = "Saljem..."   # tekst dok cekamo odgovor (+ ime modela)
 
-# --- Gemini ---
-# API kljuc se NE stavlja ovdje! Ide u .env datoteku -> GEMINI_API_KEY=...
-GEMINI_MODEL = "gemini-3.5-flash"
+# --- Modeli (preko OpenRouter) ---
+# API kljuc se NE stavlja ovdje! Ide u .env datoteku -> OPENROUTER_API_KEY=...
+# Sve ide kroz OpenRouter (OpenAI-kompatibilan API), pa isti kod radi za
+# Gemini, GPT i Claude. Prebacivanje modela ide preko precaca ispod.
+#   kljuc   = precac (keyboard kombinacija)
+#   [0]     = ime za prikaz u overlayu
+#   [1]     = OpenRouter model id
+MODELS = {
+    "ctrl+4": ("Gemini 3.5 Flash", "google/gemini-3.5-flash"),
+    "ctrl+5": ("GPT-5.5",          "openai/gpt-5.5"),
+    "ctrl+6": ("Claude Sonnet",    "anthropic/claude-sonnet-4.6"),
+}
+DEFAULT_MODEL_HOTKEY = "ctrl+4"   # model koji je aktivan kad app krene
 BASE_PROMPT = (
     "Na slici (ili više njih) imaš pitanja i odgovore. "
     "Ako ima više slika, sve su dijelovi ISTOG zaslona uslikani iz više dijelova "

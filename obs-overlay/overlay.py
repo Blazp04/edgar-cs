@@ -44,7 +44,17 @@ class OverlayWindow(QtWidgets.QWidget):
             f"background-color: {config.OVERLAY_BG};"
             "border-radius: 10px;"
         )
-        # Prvi red: indikator batcha — jedna crtica po uslikanoj slici
+        # Prvi red: koji je model trenutno aktivan
+        self._model = QtWidgets.QLabel("", self._box)
+        self._model.setStyleSheet(
+            f"color: {config.OVERLAY_FG};"
+            f"font-size: {config.OVERLAY_FONT_SIZE - 2}px;"
+            "font-weight: bold;"
+            "font-family: 'Segoe UI', sans-serif;"
+        )
+        self._model.hide()
+
+        # Drugi red: indikator batcha — jedna crtica po uslikanoj slici
         self._count = QtWidgets.QLabel("", self._box)
         self._count.setStyleSheet(
             f"color: {config.OVERLAY_FG};"
@@ -65,6 +75,7 @@ class OverlayWindow(QtWidgets.QWidget):
 
         box_layout = QtWidgets.QVBoxLayout(self._box)
         box_layout.setContentsMargins(14, 12, 14, 12)
+        box_layout.addWidget(self._model)
         box_layout.addWidget(self._count)
         box_layout.addWidget(self._label)
 
@@ -101,6 +112,12 @@ class OverlayWindow(QtWidgets.QWidget):
     # --- Javni API (poziva se iz glavne/Qt dretve) ---
     def set_text(self, text):
         self._label.setText(text)
+        self._position_top_right()
+
+    def set_model(self, name):
+        """Prikazi koji je model trenutno aktivan (prvi red overlaya)."""
+        self._model.setText(f"● {name}")
+        self._model.show()
         self._position_top_right()
 
     def set_batch_count(self, n):
